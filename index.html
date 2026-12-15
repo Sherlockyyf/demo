@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no">
+<title>原型演示</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234774bf'/%3E%3Cpath d='M9 16.5l4.6 4.6L23 11.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+html,body{margin:0;height:100%}
+body{background:#f2f4f8;color:#20262c;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+main{box-sizing:border-box;min-height:100%;max-width:400px;margin:0 auto;padding:18vh 24px 40px}
+.lock{width:52px;height:52px;border-radius:50%;background:#e4ebf6;color:#4774bf;display:flex;align-items:center;justify-content:center;margin-bottom:18px}
+h1{margin:0 0 4px;font-size:21px;font-weight:600}
+.sub{margin:0 0 22px;color:#5b6573;font-size:14px}
+form{display:flex;gap:10px}
+input{flex:1;min-width:0;height:46px;box-sizing:border-box;padding:0 14px;border:1px solid #d5dce6;border-radius:10px;background:#fff;color:#20262c;font-size:17px;outline:none;-webkit-appearance:none;appearance:none}
+input:focus{border-color:#4774bf;box-shadow:0 0 0 3px rgba(71,116,191,.18)}
+button{flex:none;height:46px;padding:0 20px;border:0;border-radius:10px;background:#4774bf;color:#fff;font-size:16px;font-weight:500;-webkit-appearance:none;appearance:none}
+button:disabled{opacity:.6}
+.msg{min-height:22px;margin:12px 2px 0;font-size:14px;color:#5b6573}
+.msg.err{color:#c0392b}
+.note{margin-top:28px;font-size:13px;color:#8a929c}
+</style>
+</head>
+<body>
+<main>
+<div class="lock" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></svg></div>
+<h1>请输入访问密码</h1>
+<p class="sub">密码和链接是一起发给你的。</p>
+<form id="f" autocomplete="off">
+<input id="p" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="访问密码" aria-label="访问密码" required>
+<button id="b" type="submit">打开</button>
+</form>
+<p id="m" class="msg" role="status" aria-live="polite"><noscript>请用浏览器打开这个链接（需要开启 JavaScript）。</noscript></p>
+<p class="note">输对一次，这台手机或电脑会记住，下次直接打开。</p>
+</main>
+<script>
+(function () {
+  var SALT = 'mlkm16l3vtQXZ3Csopi66w==', ITER = 200000, KEEP = 'demo-access';
+  var SMALL = { url: 'data.bin?v=309eb745f4', iv: 'pKD4+c36/HPcnFTY' };
+  var FULL = { url: 'data-full.bin?v=309eb745f4', iv: '5LnSLnoR9clEWije' };
+  var f = document.getElementById('f'), p = document.getElementById('p'), b = document.getElementById('b'), m = document.getElementById('m');
+  function say(t, err) { m.textContent = t; m.className = err ? 'msg err' : 'msg'; }
+  function bytes(s) { var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  if (!window.crypto || !crypto.subtle || !window.fetch || !window.TextEncoder) {
+    say(location.protocol === 'http:' ? '请用 https:// 开头的地址打开。' : '这个浏览器太旧，打不开。请换个浏览器，或把微信、系统更新到新版本。', true);
+    b.disabled = true;
+    return;
+  }
+  var gz = typeof DecompressionStream === 'function';
+  var pick = gz ? SMALL : FULL;
+  var got = null;
+  function load() {
+    if (!got) got = fetch(pick.url).then(function (r) { if (!r.ok) throw new Error('net'); return r.arrayBuffer(); });
+    return got;
+  }
+  load().catch(function () { got = null; });
+  async function unlock(pw) {
+    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bytes(SALT), iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var buf;
+    try { buf = await load(); } catch (e) { got = null; throw new Error('net'); }
+    var plain;
+    try { plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(pick.iv) }, key, buf); } catch (e) { throw new Error('pw'); }
+    var html = gz ? await new Response(new Response(plain).body.pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(plain);
+    try { localStorage.setItem(KEEP, pw); } catch (e) {}
+    document.open();
+    document.write(html);
+    document.close();
+  }
+  function go(pw, auto) {
+    b.disabled = true;
+    say('正在打开…');
+    unlock(pw).catch(function (e) {
+      b.disabled = false;
+      if (e && e.message === 'pw') {
+        try { localStorage.removeItem(KEEP); } catch (x) {}
+        if (auto) { say(''); return; }
+        say('密码不对，再输一次。', true);
+        p.select();
+      } else if (e && e.message === 'net') {
+        say('网络不好，没有下载下来。等一下再点「打开」。', true);
+      } else {
+        say('打开失败，换个浏览器试试。', true);
+      }
+    });
+  }
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var pw = p.value.trim();
+    if (pw) go(pw, false);
+  });
+  var saved = null;
+  try { saved = localStorage.getItem(KEEP); } catch (e) {}
+  if (saved) go(saved, true);
+})();
+</script>
+</body>
+</html>
