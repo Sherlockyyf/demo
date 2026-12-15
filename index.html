@@ -38,9 +38,9 @@ button:disabled{opacity:.6}
 </main>
 <script>
 (function () {
-  var SALT = 'F1di7SP/wnG/gko43FYd+w==', ITER = 200000, KEEP = 'demo-access';
-  var SMALL = { url: 'data.bin?v=b848b5fc03', iv: 'RNChwBn74GzfgRFZ' };
-  var FULL = { url: 'data-full.bin?v=b848b5fc03', iv: 'HxF/+HXCch6OBnC6' };
+  var SALT = 'ZOhVKVUCJolXGimMU4lhCg==', ITER = 200000, KEEP = 'demo-access';
+  var SMALL = { url: 'data.bin?v=3c9387f31a', iv: 'p/uH7qUdu18m7Ou4' };
+  var FULL = { url: 'data-full.bin?v=3c9387f31a', iv: 'K6lXv9sw3s3lKUeh' };
   var f = document.getElementById('f'), p = document.getElementById('p'), b = document.getElementById('b'), m = document.getElementById('m');
   function say(t, err) { m.textContent = t; m.className = err ? 'msg err' : 'msg'; }
   function bytes(s) { var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
